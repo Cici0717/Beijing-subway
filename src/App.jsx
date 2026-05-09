@@ -5,6 +5,7 @@ import { allStations, subwayLines } from './data/subway.js';
 import { useFootprints } from './hooks/useFootprints.js';
 import HomePage from './pages/HomePage.jsx';
 import LinePage from './pages/LinePage.jsx';
+import NetworkMapPage from './pages/NetworkMapPage.jsx';
 import StatsPage from './pages/StatsPage.jsx';
 import { getFootprintStats } from './utils/stats.js';
 
@@ -54,6 +55,13 @@ export default function App() {
           line={selectedLine}
           stations={selectedLineStations}
           onBack={() => navigate('home')}
+          onOpenStation={setSelectedStationId}
+        />
+      )}
+
+      {page === 'network' && (
+        <NetworkMapPage
+          stationRecords={stationRecords}
           onOpenStation={setSelectedStationId}
         />
       )}

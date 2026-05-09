@@ -1,8 +1,9 @@
-import { BarChart3, Home, MapPinned } from 'lucide-react';
+import { BarChart3, Home, MapPinned, Network } from 'lucide-react';
 
 export default function AppShell({ children, page, onNavigate }) {
   const items = [
     { id: 'home', label: '首页', icon: Home },
+    { id: 'network', label: '线网', icon: Network },
     { id: 'stats', label: '统计', icon: BarChart3 }
   ];
 
