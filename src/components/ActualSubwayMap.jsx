@@ -91,14 +91,28 @@ function getLabelPlacement(station) {
 export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
   const lines = amapSubway.l;
   const [activeLineId, setActiveLineId] = useState(lines[0]?.ls);
+  const [selectedLineIds, setSelectedLineIds] = useState(() => new Set());
+  const [hoveredStationName, setHoveredStationName] = useState(null);
   const bounds = useMemo(() => getBounds(lines), [lines]);
   const stationLookup = useMemo(() => createStationLookup(stationRecords), [stationRecords]);
   const uniqueStations = useMemo(() => createUniqueStations(lines), [lines]);
   const activeLine = lines.find((line) => line.ls === activeLineId) ?? lines[0];
+  const hasSelectedLines = selectedLineIds.size > 0;
   const activeStationNames = useMemo(
     () => new Set(activeLine.st.map((station) => station.n)),
     [activeLine]
   );
+  const selectedStationNames = useMemo(() => {
+    if (!hasSelectedLines) {
+      return new Set();
+    }
+
+    return new Set(
+      lines
+        .filter((line) => selectedLineIds.has(line.ls))
+        .flatMap((line) => line.st.map((station) => station.n))
+    );
+  }, [hasSelectedLines, lines, selectedLineIds]);
   const legendColumns = 3;
   const legendItemWidth = 210;
   const legendItemHeight = 38;
@@ -116,6 +130,24 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
     }
   };
 
+  const toggleLineSelection = (lineId) => {
+    setSelectedLineIds((current) => {
+      const next = new Set(current);
+
+      if (next.has(lineId)) {
+        next.delete(lineId);
+        if (activeLineId === lineId) {
+          setActiveLineId(next.values().next().value ?? lines[0]?.ls);
+        }
+      } else {
+        next.add(lineId);
+        setActiveLineId(lineId);
+      }
+
+      return next;
+    });
+  };
+
   return (
     <section className="space-y-4">
       <div className="rounded-lg border border-ringline bg-white shadow-soft">
@@ -123,11 +155,11 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
           <p className="text-sm text-slate-500">北京地铁官网线路图 · 2026-02-15</p>
           <h2 className="mt-1 text-2xl font-semibold">官方北京地铁线网图</h2>
         </div>
-        <div className="overflow-auto bg-slate-50 p-3 scrollbar-thin">
+        <div className="overflow-x-auto bg-slate-50 p-5 scrollbar-thin lg:overflow-x-visible lg:p-8">
           <img
             src="/beijing-subway-official.png"
             alt="北京地铁官网线路图"
-            className="min-w-[1180px] rounded-lg bg-white"
+            className="w-full min-w-[980px] rounded-lg bg-white lg:min-w-0"
           />
         </div>
       </div>
@@ -143,9 +175,9 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
             <button
               key={line.ls}
               type="button"
-              onClick={() => setActiveLineId(line.ls)}
+              onClick={() => toggleLineSelection(line.ls)}
               className={`flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition ${
-                activeLine.ls === line.ls
+                selectedLineIds.has(line.ls)
                   ? 'border-slate-900 bg-slate-900 text-white'
                   : 'border-ringline bg-white text-slate-700 hover:border-slate-400'
               }`}
@@ -161,10 +193,10 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
         </div>
       </div>
 
-      <div className="overflow-auto bg-slate-50 p-3 scrollbar-thin">
+      <div className="overflow-x-auto bg-slate-50 p-5 scrollbar-thin lg:overflow-x-visible lg:p-8">
         <svg
           viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
-          className="min-h-[620px] min-w-[1280px] rounded-lg bg-white"
+          className="aspect-[1.55] w-full min-w-[980px] rounded-lg bg-white lg:min-w-0"
           role="img"
           aria-label="北京地铁高德线路图"
         >
@@ -184,7 +216,8 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
 
           {lines.map((line) => {
             const points = parsePolyline(line.c);
-            const isActive = activeLine.ls === line.ls;
+            const isSelected = selectedLineIds.has(line.ls);
+            const isMuted = hasSelectedLines && !isSelected;
 
             return (
               <polyline
@@ -192,11 +225,11 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
                 points={points.map(([x, y]) => `${x},${y}`).join(' ')}
                 fill="none"
                 stroke={`#${line.cl}`}
-                strokeWidth={isActive ? 14 : 9}
+                strokeWidth={isSelected ? 15 : activeLine.ls === line.ls && !hasSelectedLines ? 11 : 9}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity={isActive ? 0.95 : 0.34}
-                filter={isActive ? 'url(#actualLineShadow)' : undefined}
+                opacity={isMuted ? 0.16 : isSelected ? 0.96 : 0.42}
+                filter={isSelected ? 'url(#actualLineShadow)' : undefined}
               />
             );
           })}
@@ -209,8 +242,10 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
               }
 
               const [x, y] = point;
-              const isActive = activeLine.ls === line.ls;
+              const isSelected = selectedLineIds.has(line.ls);
+              const isMuted = hasSelectedLines && !isSelected;
               const isTransfer = station.t === '1';
+              const isHovered = hoveredStationName === station.n;
               const matchedStation =
                 stationLookup.byId.get(station.si) ||
                 stationLookup.byId.get(station.sid) ||
@@ -223,22 +258,26 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
                   role="button"
                   tabIndex="0"
                   onClick={() => openStation(station)}
+                  onMouseEnter={() => setHoveredStationName(station.n)}
+                  onMouseLeave={() => setHoveredStationName(null)}
+                  onFocus={() => setHoveredStationName(station.n)}
+                  onBlur={() => setHoveredStationName(null)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       openStation(station);
                     }
                   }}
                   className="cursor-pointer"
-                  opacity={isActive || isTransfer ? 1 : 0.62}
+                  opacity={isMuted ? 0.24 : isSelected || isTransfer || isHovered ? 1 : 0.62}
                 >
                   <title>{`${line.ln} · ${station.n}`}</title>
                   <circle
                     cx={x}
                     cy={y}
-                    r={isTransfer ? 11 : 7}
+                    r={isHovered ? 16 : isTransfer ? 11 : 7}
                     fill={isVisited ? '#f59e0b' : '#ffffff'}
                     stroke={isVisited ? '#92400e' : `#${line.cl}`}
-                    strokeWidth={isTransfer ? 5 : 3.4}
+                    strokeWidth={isHovered ? 6 : isTransfer ? 5 : 3.4}
                   />
                 </g>
               );
@@ -248,7 +287,9 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
           {uniqueStations.map((station) => {
             const placement = getLabelPlacement(station);
             const isActive = activeStationNames.has(station.n);
+            const isSelected = selectedStationNames.has(station.n);
             const isTransfer = station.t === '1';
+            const isHovered = hoveredStationName === station.n;
             const matchedStation =
               stationLookup.byId.get(station.si) ||
               stationLookup.byId.get(station.sid) ||
@@ -259,14 +300,16 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
                 key={`${station.n}-label`}
                 x={station.x + placement.dx}
                 y={station.y + placement.dy}
-                fill={isActive ? '#0f172a' : '#475569'}
-                fontSize={isActive ? 23 : isTransfer ? 19 : 15}
-                fontWeight={isActive || isTransfer ? 700 : 500}
+                fill={isHovered ? '#b45309' : isSelected || isActive ? '#0f172a' : '#475569'}
+                fontSize={isHovered ? 30 : isSelected || isActive ? 23 : isTransfer ? 19 : 15}
+                fontWeight={isHovered || isSelected || isActive || isTransfer ? 800 : 500}
                 textAnchor={placement.anchor}
                 paintOrder="stroke"
                 stroke="#ffffff"
-                strokeWidth={isActive ? 9 : 7}
+                strokeWidth={isHovered || isSelected || isActive ? 9 : 7}
                 className="cursor-pointer select-none"
+                onMouseEnter={() => setHoveredStationName(station.n)}
+                onMouseLeave={() => setHoveredStationName(null)}
                 onClick={() => openStation(matchedStation ?? station)}
               >
                 {station.n}
@@ -293,17 +336,17 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
               const row = Math.floor(index / legendColumns);
               const x = legendX + 18 + column * legendItemWidth;
               const y = legendY + 60 + row * legendItemHeight;
-              const isActive = activeLine.ls === line.ls;
+              const isSelected = selectedLineIds.has(line.ls);
 
               return (
                 <g
                   key={`${line.ls}-legend`}
                   role="button"
                   tabIndex="0"
-                  onClick={() => setActiveLineId(line.ls)}
+                  onClick={() => toggleLineSelection(line.ls)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
-                      setActiveLineId(line.ls);
+                      toggleLineSelection(line.ls);
                     }
                   }}
                   className="cursor-pointer"
@@ -314,8 +357,8 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
                     width={legendItemWidth - 16}
                     height="30"
                     rx="8"
-                    fill={isActive ? '#0f172a' : '#ffffff'}
-                    opacity={isActive ? 0.95 : 0}
+                    fill={isSelected ? '#0f172a' : '#ffffff'}
+                    opacity={isSelected ? 0.95 : 0}
                   />
                   <line
                     x1={x}
@@ -329,9 +372,9 @@ export default function ActualSubwayMap({ stationRecords, onOpenStation }) {
                   <text
                     x={x + 52}
                     y={y}
-                    fill={isActive ? '#ffffff' : '#334155'}
+                    fill={isSelected ? '#ffffff' : '#334155'}
                     fontSize="22"
-                    fontWeight={isActive ? 800 : 650}
+                    fontWeight={isSelected ? 800 : 650}
                   >
                     {line.ln}
                   </text>

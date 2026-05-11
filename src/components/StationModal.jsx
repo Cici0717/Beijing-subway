@@ -1,12 +1,40 @@
-import { Check, MapPin, Sparkles, X } from 'lucide-react';
+import { Check, MapPin, Plus, Sparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { tagOptions } from '../data/subway.js';
 
-export default function StationModal({ station, onClose, onToggleVisited, onUpdateNote, onToggleTag }) {
+export default function StationModal({
+  station,
+  onClose,
+  onToggleVisited,
+  onUpdateNote,
+  onToggleTag,
+  onAddTag,
+  onRemoveTag
+}) {
+  const [newTag, setNewTag] = useState('');
+
+  useEffect(() => {
+    setNewTag('');
+  }, [station?.id]);
+
+  const suggestedTags = useMemo(() => {
+    if (!station) {
+      return tagOptions;
+    }
+
+    return [...new Set([...tagOptions, ...station.record.tags])];
+  }, [station]);
+
   if (!station) {
     return null;
   }
 
   const isVisited = station.record.visited;
+  const submitTag = (event) => {
+    event.preventDefault();
+    onAddTag(station.id, newTag);
+    setNewTag('');
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-slate-950/45 px-3 pb-3 pt-16 sm:items-center sm:justify-center sm:p-6">
@@ -78,25 +106,52 @@ export default function StationModal({ station, onClose, onToggleVisited, onUpda
           <section>
             <p className="text-sm font-semibold text-slate-700">标签</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {tagOptions.map((tag) => {
+              {suggestedTags.map((tag) => {
                 const active = station.record.tags.includes(tag);
 
                 return (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => onToggleTag(station.id, tag)}
-                    className={`rounded-md border px-3 py-2 text-sm transition ${
-                      active
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-ringline bg-white text-slate-600 hover:border-slate-400'
-                    }`}
-                  >
-                    {tag}
-                  </button>
+                  <span key={tag} className="inline-flex overflow-hidden rounded-md border border-ringline">
+                    <button
+                      type="button"
+                      onClick={() => onToggleTag(station.id, tag)}
+                      className={`px-3 py-2 text-sm transition ${
+                        active
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                    {active && (
+                      <button
+                        type="button"
+                        onClick={() => onRemoveTag(station.id, tag)}
+                        className="flex w-8 items-center justify-center bg-slate-800 text-white hover:bg-slate-700"
+                        aria-label={`删除标签 ${tag}`}
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </span>
                 );
               })}
             </div>
+            <form onSubmit={submitTag} className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={newTag}
+                onChange={(event) => setNewTag(event.target.value)}
+                placeholder="添加自定义标签"
+                className="min-w-0 flex-1 rounded-lg border border-ringline px-3 py-2 text-sm outline-none transition focus:border-slate-400 focus:ring-4 focus:ring-slate-100"
+              />
+              <button
+                type="submit"
+                className="flex h-10 items-center gap-1.5 rounded-lg bg-ink px-3 text-sm font-medium text-white hover:bg-slate-700"
+              >
+                <Plus size={16} />
+                添加
+              </button>
+            </form>
           </section>
         </div>
       </div>

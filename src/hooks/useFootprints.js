@@ -79,11 +79,34 @@ export function useFootprints(stations) {
     });
   };
 
+  const addTag = (stationId, tag) => {
+    const normalizedTag = tag.trim();
+    if (!normalizedTag) {
+      return;
+    }
+
+    updateRecord(stationId, (record) => ({
+      ...record,
+      tags: record.tags.includes(normalizedTag)
+        ? record.tags
+        : [...record.tags, normalizedTag]
+    }));
+  };
+
+  const removeTag = (stationId, tag) => {
+    updateRecord(stationId, (record) => ({
+      ...record,
+      tags: record.tags.filter((item) => item !== tag)
+    }));
+  };
+
   return {
     records,
     stationRecords,
     toggleVisited,
     updateNote,
-    toggleTag
+    toggleTag,
+    addTag,
+    removeTag
   };
 }

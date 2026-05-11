@@ -14,7 +14,8 @@ export default function App() {
   const [selectedLineId, setSelectedLineId] = useState(null);
   const [selectedStationId, setSelectedStationId] = useState(null);
 
-  const { stationRecords, toggleVisited, updateNote, toggleTag } = useFootprints(allStations);
+  const { stationRecords, toggleVisited, updateNote, toggleTag, addTag, removeTag } =
+    useFootprints(allStations);
   const stats = useMemo(
     () => getFootprintStats(stationRecords, subwayLines),
     [stationRecords]
@@ -76,6 +77,8 @@ export default function App() {
         onToggleVisited={toggleVisited}
         onUpdateNote={updateNote}
         onToggleTag={toggleTag}
+        onAddTag={addTag}
+        onRemoveTag={removeTag}
       />
     </AppShell>
   );

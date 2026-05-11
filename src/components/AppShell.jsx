@@ -10,7 +10,7 @@ export default function AppShell({ children, page, onNavigate }) {
   return (
     <div className="min-h-screen bg-paper text-ink">
       <header className="sticky top-0 z-30 border-b border-ringline bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-ink text-white">
             <MapPinned size={21} />
           </div>
@@ -42,7 +42,7 @@ export default function AppShell({ children, page, onNavigate }) {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-5 sm:py-8">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 py-5 sm:py-8">{children}</main>
     </div>
   );
 }
